@@ -419,6 +419,17 @@ async function pageQuizEditor(quizId, id) {
             </label>
           </div>
 
+          <details class="paste-box">
+            <summary>Paste several questions at once</summary>
+            <p class="muted">Put a blank line between questions. Each one needs its question, answers A) to D), and an Answer line such as "Answer: B". Add "Time: 30" to change the time, or leave it out for 20 seconds.</p>
+            <label class="field">
+              <span>Questions</span>
+              <textarea id="paste-text" rows="10" placeholder="1. Which scheduler can starve long jobs?&#10;A) Round robin&#10;B) Shortest job first&#10;C) First come, first served&#10;D) Lottery&#10;Answer: B"></textarea>
+            </label>
+            <p class="error" id="paste-error" role="alert" hidden></p>
+            <button type="button" class="btn" id="paste-questions">Add these questions</button>
+          </details>
+
           ${questions.map((question, index) => `
             <fieldset class="question-edit">
               <legend>Question ${index + 1}</legend>
@@ -465,6 +476,27 @@ async function pageQuizEditor(quizId, id) {
       draw();
       const all = document.querySelectorAll(".question-edit [name=q-text]");
       all[all.length - 1].focus();
+    });
+
+    document.getElementById("paste-questions").addEventListener("click", () => {
+      const pasteBox = document.getElementById("paste-text");
+      const pasteError = document.getElementById("paste-error");
+      let parsed;
+      try {
+        parsed = parseQuizText(pasteBox.value);
+      } catch (error) {
+        // Keep the pasted text so the user can fix it; don't redraw the form.
+        pasteError.textContent = error.message;
+        pasteError.hidden = false;
+        return;
+      }
+
+      collect();
+      // A single empty question is replaced; otherwise the pasted ones are added after the existing ones.
+      const untouched = questions.length === 1 && !questions[0].text.trim() && questions[0].options.every((o) => !o.trim());
+      questions = untouched ? parsed : [...questions, ...parsed];
+      draw();
+      toast(`Added ${parsed.length} ${parsed.length === 1 ? "question" : "questions"}. Check them, then save.`);
     });
 
     form.querySelectorAll("[data-remove]").forEach((button) => {
