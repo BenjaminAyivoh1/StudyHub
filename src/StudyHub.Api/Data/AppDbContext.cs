@@ -16,9 +16,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GameSession> GameSessions => Set<GameSession>();
     public DbSet<GameResult> GameResults => Set<GameResult>();
     public DbSet<GameQuestionStat> GameQuestionStats => Set<GameQuestionStat>();
+    public DbSet<PageView> PageViews => Set<PageView>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<PageView>(e =>
+        {
+            e.Property(p => p.Page).HasMaxLength(40);
+            e.Property(p => p.Source).HasMaxLength(60);
+            e.HasIndex(p => new { p.Day, p.Page, p.Source }).IsUnique();
+        });
+
         modelBuilder.Entity<User>(e =>
         {
             e.Property(u => u.Email).HasMaxLength(256);

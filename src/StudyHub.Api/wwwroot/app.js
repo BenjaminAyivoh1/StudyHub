@@ -882,6 +882,31 @@ async function loadSiteStats(id) {
   ].join("");
 }
 
+// Anonymous visit counts for the admin page: totals and where visitors came from.
+async function loadVisitStats(id) {
+  const box = document.getElementById("visit-stats");
+  let stats;
+  try {
+    stats = await api("/admin/visits");
+  } catch (error) {
+    if (id === renderId) box.innerHTML = `<p class="error" role="alert">${esc(error.message)}</p>`;
+    return;
+  }
+  if (id !== renderId) return;
+
+  const list = (items) => items.length
+    ? `<ul class="visit-list">${items.map((item) => `<li><span>${esc(item.name)}</span><strong>${item.visits}</strong></li>`).join("")}</ul>`
+    : `<p class="muted">No visits yet.</p>`;
+
+  box.innerHTML = `
+    ${statCard("Last 7 days", stats.last7Days, "Visits to the site")}
+    ${statCard("All time", stats.allTime, "Since tracking started")}
+    <div class="visit-lists">
+      <div><h3>Where they came from</h3>${list(stats.bySource)}</div>
+      <div><h3>Pages they opened</h3>${list(stats.byPage)}</div>
+    </div>`;
+}
+
 async function pageAdmin(id) {
   if (!session.get()) {
     toast("Log in to continue.", "info");
@@ -897,12 +922,18 @@ async function pageAdmin(id) {
       <div class="stat-cards" id="site-stats"><p class="muted">Loading totals…</p></div>
     </section>
     <section class="admin-section">
+      <h2>Visitors</h2>
+      <p class="muted">Anonymous visit counts. They show where visitors came from, not who they are.</p>
+      <div id="visit-stats"><p class="muted">Loading visits…</p></div>
+    </section>
+    <section class="admin-section">
       <h2>Reported notes</h2>
       <p class="muted">Notes that students have flagged. Keep the note and dismiss the report, or remove the note for everyone.</p>
       <div class="reports" id="reports"><p class="muted">Loading reports…</p></div>
     </section>`;
 
   loadSiteStats(id);
+  loadVisitStats(id);
   const box = document.getElementById("reports");
   let reports;
   try {
@@ -962,9 +993,30 @@ async function pageAdmin(id) {
 
 // ---------- deciding which page to show ----------
 
+// Counts one anonymous page view. The ?src= tag says which link brought the visitor (e.g. ?src=linkedin).
+// The website they came from is sent only on the first page of a browser tab, so moving around the site doesn't count as a referral.
+function trackVisit(parts) {
+  const page = parts[0] || "home";
+  if (page === "admin") return; // don't count admins checking the stats
+
+  const src = new URLSearchParams(location.search).get("src") || "";
+  let referrerHost = "";
+  if (!sessionStorage.getItem("studyhub-visit-started")) {
+    sessionStorage.setItem("studyhub-visit-started", "1");
+    try {
+      referrerHost = document.referrer ? new URL(document.referrer).hostname : "";
+    } catch {
+      referrerHost = "";
+    }
+  }
+
+  api("/visits", { method: "POST", body: { page, source: src, referrerHost } }).catch(() => {});
+}
+
 function route() {
   const id = ++renderId;
   const { parts, params } = readAddress();
+  trackVisit(parts);
   document.title = "StudyHub";
   leaveQuizPage(); // close any live quiz connection from the page we are leaving
   renderNav();

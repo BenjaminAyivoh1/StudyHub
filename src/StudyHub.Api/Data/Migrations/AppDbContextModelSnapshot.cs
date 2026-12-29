@@ -229,6 +229,36 @@ namespace StudyHub.Api.Data.Migrations
                     b.ToTable("Materials");
                 });
 
+            modelBuilder.Entity("StudyHub.Api.Domain.PageView", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Page")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Day", "Page", "Source")
+                        .IsUnique();
+
+                    b.ToTable("PageViews");
+                });
+
             modelBuilder.Entity("StudyHub.Api.Domain.Quiz", b =>
                 {
                     b.Property<Guid>("Id")

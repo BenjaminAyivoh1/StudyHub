@@ -17,6 +17,10 @@ public class AdminController(IAdminService admin) : ControllerBase
     public async Task<ActionResult<SiteStatsResponse>> Stats(CancellationToken ct)
         => Ok(await admin.GetStatsAsync(DateTime.UtcNow, ct));
 
+    [HttpGet("visits")]
+    public async Task<ActionResult<VisitStatsResponse>> Visits(CancellationToken ct)
+        => Ok(await admin.GetVisitStatsAsync(DateTime.UtcNow, ct));
+
     [HttpGet("reports")]
     public async Task<ActionResult<IReadOnlyList<AdminReportResponse>>> Reports(CancellationToken ct)
         => Ok(await admin.ListOpenReportsAsync(ct));

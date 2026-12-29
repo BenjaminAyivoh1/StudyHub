@@ -14,6 +14,7 @@ public interface IAdminService
     Task RemoveMaterialAsync(Guid materialId, CancellationToken ct = default);
     Task RemoveCommentAsync(Guid commentId, CancellationToken ct = default);
     Task<SiteStatsResponse> GetStatsAsync(DateTime now, CancellationToken ct = default);
+    Task<VisitStatsResponse> GetVisitStatsAsync(DateTime now, CancellationToken ct = default);
 }
 
 public class AdminService(AppDbContext db) : IAdminService
@@ -81,6 +82,42 @@ public class AdminService(AppDbContext db) : IAdminService
             await db.GameResults.CountAsync(r => !r.Session.IsPractice && r.Session.PlayedAtUtc >= weekAgo, ct),
             await db.Reports.CountAsync(r => r.Status == ReportStatus.Open, ct),
             await db.GameSessions.CountAsync(s => s.IsPractice, ct));
+    }
+
+    /// <summary>Anonymous visit counts for the last 7 days (today included), split by source and by page.</summary>
+    public async Task<VisitStatsResponse> GetVisitStatsAsync(DateTime now, CancellationToken ct = default)
+    {
+        var weekStart = DateOnly.FromDateTime(now).AddDays(-6);
+
+        var last7Days = await db.PageViews
+            .Where(p => p.Day >= weekStart)
+            .SumAsync(p => (int?)p.Visits, ct) ?? 0;
+
+        var allTime = await db.PageViews
+            .SumAsync(p => (int?)p.Visits, ct) ?? 0;
+
+        // Group in the database, then build the response records in memory.
+        var bySource = (await db.PageViews
+            .Where(p => p.Day >= weekStart)
+            .GroupBy(p => p.Source)
+            .Select(g => new { Name = g.Key, Visits = g.Sum(p => p.Visits) })
+            .OrderByDescending(x => x.Visits)
+            .Take(10)
+            .ToListAsync(ct))
+            .Select(x => new VisitCountResponse(x.Name, x.Visits))
+            .ToList();
+
+        var byPage = (await db.PageViews
+            .Where(p => p.Day >= weekStart)
+            .GroupBy(p => p.Page)
+            .Select(g => new { Name = g.Key, Visits = g.Sum(p => p.Visits) })
+            .OrderByDescending(x => x.Visits)
+            .Take(10)
+            .ToListAsync(ct))
+            .Select(x => new VisitCountResponse(x.Name, x.Visits))
+            .ToList();
+
+        return new VisitStatsResponse(last7Days, allTime, bySource, byPage);
     }
 
     public async Task RemoveCommentAsync(Guid commentId, CancellationToken ct = default)
